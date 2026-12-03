@@ -463,7 +463,7 @@ public abstract class AbstractGoogleClientRequest<T> extends GenericData {
       httpRequest.setContent(new EmptyContent());
     }
     httpRequest.getHeaders().putAll(requestHeaders);
-    if (!disableGZipContent) {
+    if (!disableGZipContent && !(httpRequest.getContent() instanceof EmptyContent)) {
       httpRequest.setEncoding(new GZipEncoding());
     }
     httpRequest.setResponseReturnRawInputStream(returnRawInputStream);
