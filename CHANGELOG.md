@@ -1,5 +1,13 @@
 # Changelog
 
+## [2.9.3](https://github.com/googleapis/google-api-java-client/compare/v2.9.2...v2.9.3) (2026-12-03)
+
+
+### Bug Fixes
+
+* Accept valid host labels and ports in defaultEndpointRegex and reject empty universe domain env var ([#2641](https://github.com/googleapis/google-api-java-client/issues/2641)) ([5fd9cbe](https://github.com/googleapis/google-api-java-client/commit/5fd9cbe7c857d9d543bce0b1039a8766616b15a8))
+* **deps:** Build and release with dependencies from Airlock only ([#2639](https://github.com/googleapis/google-api-java-client/issues/2639)) ([9e0a9f0](https://github.com/googleapis/google-api-java-client/commit/9e0a9f014ae0a0a6db5e94fbbff6d55eec958f82))
+
 ## [2.9.2](https://github.com/googleapis/google-api-java-client/compare/v2.9.1...v2.9.2) (2026-10-21)
 
 
