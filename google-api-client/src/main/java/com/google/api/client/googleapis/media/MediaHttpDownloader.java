@@ -119,12 +119,19 @@ public final class MediaHttpDownloader {
    *     {@code null} for none
    */
   public MediaHttpDownloader(
-      HttpTransport transport, HttpRequestInitializer httpRequestInitializer) {
+      HttpTransport transport, final HttpRequestInitializer httpRequestInitializer) {
     this.transport = Preconditions.checkNotNull(transport);
     this.requestFactory =
-        httpRequestInitializer == null
-            ? transport.createRequestFactory()
-            : transport.createRequestFactory(httpRequestInitializer);
+        transport.createRequestFactory(
+            new HttpRequestInitializer() {
+              @Override
+              public void initialize(HttpRequest request) throws IOException {
+                request.setFollowRedirects(false);
+                if (httpRequestInitializer != null) {
+                  httpRequestInitializer.initialize(request);
+                }
+              }
+            });
   }
 
   /**

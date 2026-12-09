@@ -14,6 +14,7 @@ package com.google.api.client.googleapis.services;
 
 import com.google.api.client.googleapis.batch.BatchRequest;
 import com.google.api.client.http.GenericUrl;
+import com.google.api.client.http.HttpRequest;
 import com.google.api.client.http.HttpRequestFactory;
 import com.google.api.client.http.HttpRequestInitializer;
 import com.google.api.client.http.HttpTransport;
@@ -93,10 +94,18 @@ public abstract class AbstractGoogleClient {
       logger.warning("Application name is not set. Call Builder#setApplicationName.");
     }
     applicationName = builder.applicationName;
+    final HttpRequestInitializer delegateInitializer = builder.httpRequestInitializer;
     requestFactory =
-        builder.httpRequestInitializer == null
-            ? builder.transport.createRequestFactory()
-            : builder.transport.createRequestFactory(builder.httpRequestInitializer);
+        builder.transport.createRequestFactory(
+            new HttpRequestInitializer() {
+              @Override
+              public void initialize(HttpRequest request) throws IOException {
+                request.setFollowRedirects(false);
+                if (delegateInitializer != null) {
+                  delegateInitializer.initialize(request);
+                }
+              }
+            });
     objectParser = builder.objectParser;
     suppressPatternChecks = builder.suppressPatternChecks;
     suppressRequiredParameterChecks = builder.suppressRequiredParameterChecks;

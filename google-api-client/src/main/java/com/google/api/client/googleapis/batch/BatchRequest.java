@@ -143,11 +143,19 @@ public final class BatchRequest {
    *     batch request.
    */
   @Deprecated
-  public BatchRequest(HttpTransport transport, HttpRequestInitializer httpRequestInitializer) {
+  public BatchRequest(
+      HttpTransport transport, final HttpRequestInitializer httpRequestInitializer) {
     this.requestFactory =
-        httpRequestInitializer == null
-            ? transport.createRequestFactory()
-            : transport.createRequestFactory(httpRequestInitializer);
+        transport.createRequestFactory(
+            new HttpRequestInitializer() {
+              @Override
+              public void initialize(HttpRequest request) throws IOException {
+                request.setFollowRedirects(false);
+                if (httpRequestInitializer != null) {
+                  httpRequestInitializer.initialize(request);
+                }
+              }
+            });
   }
 
   /**

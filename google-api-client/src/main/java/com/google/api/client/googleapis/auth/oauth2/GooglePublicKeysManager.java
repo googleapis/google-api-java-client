@@ -164,6 +164,7 @@ public class GooglePublicKeysManager {
           transport
               .createRequestFactory()
               .buildGetRequest(new GenericUrl(publicCertsEncodedUrl))
+              .setFollowRedirects(false)
               .execute();
       expirationTimeMilliseconds =
           clock.currentTimeMillis() + getCacheTimeInSec(certsResponse.getHeaders()) * 1000;

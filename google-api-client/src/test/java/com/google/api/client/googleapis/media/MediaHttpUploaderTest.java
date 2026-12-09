@@ -41,7 +41,9 @@ import java.io.InputStream;
 import java.io.OutputStream;
 import java.io.PipedInputStream;
 import java.io.PipedOutputStream;
+import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.List;
 import java.util.Random;
 import java.util.logging.Level;
 import java.util.logging.Logger;
@@ -1345,5 +1347,164 @@ public class MediaHttpUploaderTest extends TestCase {
     assertEquals(500, response.getStatusCode());
 
     assertTrue("input stream should be closed", is.isClosed);
+  }
+
+  private static final String HTTPS_UPLOAD_INITIATION_URL = "https://origin.example/upload";
+
+  private static final class ResumableLocationTransport extends MockHttpTransport {
+    final List<String> requestedUrls = new ArrayList<String>();
+    private final String initiationLocation;
+    private final String resumeLocation;
+
+    ResumableLocationTransport(String initiationLocation, String resumeLocation) {
+      this.initiationLocation = initiationLocation;
+      this.resumeLocation = resumeLocation;
+    }
+
+    @Override
+    public LowLevelHttpRequest buildRequest(final String method, final String url) {
+      requestedUrls.add(url);
+      return new MockLowLevelHttpRequest(url) {
+        @Override
+        public LowLevelHttpResponse execute() {
+          MockLowLevelHttpResponse response = new MockLowLevelHttpResponse();
+          if ("POST".equals(method)) {
+            response.setStatusCode(200);
+            if (initiationLocation != null) {
+              response.addHeader("Location", initiationLocation);
+            }
+          } else if (requestedUrls.size() == 2) {
+            response.setStatusCode(308);
+            response.addHeader("Range", "bytes=0-" + (MediaHttpUploader.MINIMUM_CHUNK_SIZE - 1));
+            if (resumeLocation != null) {
+              response.addHeader("Location", resumeLocation);
+            }
+          } else {
+            response.setStatusCode(200);
+          }
+          return response;
+        }
+      };
+    }
+  }
+
+  private static MediaHttpUploader newTwoChunkUploader(HttpTransport transport) {
+    byte[] payload = new byte[MediaHttpUploader.MINIMUM_CHUNK_SIZE + 1];
+    MediaHttpUploader uploader =
+        new MediaHttpUploader(
+            new ByteArrayContent("application/octet-stream", payload), transport, null);
+    uploader.setChunkSize(MediaHttpUploader.MINIMUM_CHUNK_SIZE);
+    uploader.setDisableGZipContent(true);
+    return uploader;
+  }
+
+  public void testResumableInitiationRejectsHttpsDowngrade() {
+    String downgraded = "http://origin.example/session?upload_id=secret";
+    ResumableLocationTransport transport = new ResumableLocationTransport(downgraded, null);
+    MediaHttpUploader uploader = newTwoChunkUploader(transport);
+
+    try {
+      uploader.upload(new GenericUrl(HTTPS_UPLOAD_INITIATION_URL));
+      fail("Expected IOException");
+    } catch (IOException expected) {
+      assertFalse(expected.getMessage().contains("secret"));
+    }
+    assertEquals(1, transport.requestedUrls.size());
+  }
+
+  public void testResumableInitiationRejectsNonHttpScheme() {
+    ResumableLocationTransport transport =
+        new ResumableLocationTransport("file:///etc/passwd", null);
+    MediaHttpUploader uploader = newTwoChunkUploader(transport);
+
+    try {
+      uploader.upload(new GenericUrl(HTTPS_UPLOAD_INITIATION_URL));
+      fail("Expected IOException");
+    } catch (IOException expected) {
+      assertFalse(expected.getMessage().contains("file://"));
+    }
+    assertEquals(1, transport.requestedUrls.size());
+  }
+
+  public void testResumableInitiationRejectsUserInfo() {
+    String withUserInfo = "https://user:pass@upload.example/session?upload_id=secret";
+    ResumableLocationTransport transport = new ResumableLocationTransport(withUserInfo, null);
+    MediaHttpUploader uploader = newTwoChunkUploader(transport);
+
+    try {
+      uploader.upload(new GenericUrl(HTTPS_UPLOAD_INITIATION_URL));
+      fail("Expected IOException");
+    } catch (IOException expected) {
+      assertFalse(expected.getMessage().contains("user:pass"));
+      assertFalse(expected.getMessage().contains("secret"));
+    }
+    assertEquals(1, transport.requestedUrls.size());
+  }
+
+  public void testResumableInitiationRejectsMalformedLocationWithoutLeakingUri() {
+    ResumableLocationTransport transport =
+        new ResumableLocationTransport("not-a-url?upload_id=secret", null);
+    MediaHttpUploader uploader = newTwoChunkUploader(transport);
+
+    try {
+      uploader.upload(new GenericUrl(HTTPS_UPLOAD_INITIATION_URL));
+      fail("Expected IOException");
+    } catch (IOException expected) {
+      assertNull(expected.getCause());
+      assertFalse(expected.getMessage().contains("secret"));
+    }
+    assertEquals(1, transport.requestedUrls.size());
+  }
+
+  public void testResumableAllowsAlternateHttpsDomainAndSameOrigin308Location() throws IOException {
+    String initialUploadUrl = "https://upload.example/session/1";
+    String updatedUploadUrl = "https://upload.example:443/session/2?upload_id=next";
+    ResumableLocationTransport transport =
+        new ResumableLocationTransport(initialUploadUrl, updatedUploadUrl);
+    MediaHttpUploader uploader = newTwoChunkUploader(transport);
+
+    HttpResponse response = uploader.upload(new GenericUrl(HTTPS_UPLOAD_INITIATION_URL));
+    try {
+      assertEquals(200, response.getStatusCode());
+    } finally {
+      response.disconnect();
+    }
+    assertEquals(3, transport.requestedUrls.size());
+    assertEquals(initialUploadUrl, transport.requestedUrls.get(1));
+    assertEquals(updatedUploadUrl, transport.requestedUrls.get(2));
+  }
+
+  public void testResumable308RejectsCrossOriginLocation() {
+    String initialUploadUrl = "https://upload.example/session/1";
+    String otherOriginUploadUrl = "https://other.example/session/2?upload_id=secret";
+    ResumableLocationTransport transport =
+        new ResumableLocationTransport(initialUploadUrl, otherOriginUploadUrl);
+    MediaHttpUploader uploader = newTwoChunkUploader(transport);
+
+    try {
+      uploader.upload(new GenericUrl(HTTPS_UPLOAD_INITIATION_URL));
+      fail("Expected IOException");
+    } catch (IOException expected) {
+      assertFalse(expected.getMessage().contains("other.example"));
+      assertFalse(expected.getMessage().contains("secret"));
+    }
+    assertEquals(2, transport.requestedUrls.size());
+    assertEquals(initialUploadUrl, transport.requestedUrls.get(1));
+  }
+
+  public void testResumable308RejectsDifferentPortLocation() {
+    String initialUploadUrl = "https://upload.example/session/1";
+    String differentPortUrl = "https://upload.example:8443/session/2";
+    ResumableLocationTransport transport =
+        new ResumableLocationTransport(initialUploadUrl, differentPortUrl);
+    MediaHttpUploader uploader = newTwoChunkUploader(transport);
+
+    try {
+      uploader.upload(new GenericUrl(HTTPS_UPLOAD_INITIATION_URL));
+      fail("Expected IOException");
+    } catch (IOException expected) {
+      assertFalse(expected.getMessage().contains("8443"));
+    }
+    assertEquals(2, transport.requestedUrls.size());
   }
 }
