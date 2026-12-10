@@ -672,12 +672,26 @@ public class BatchRequestTest extends TestCase {
   public void testRedirect() throws Exception {
     BatchRequest batchRequest =
         getBatchPopulatedWithRequests(false, false, false, true, false, false);
+    batchRequest.requestInfos.get(1).request.setFollowRedirects(true);
     transport.callsBeforeSuccess = 2;
     batchRequest.execute();
     // Assert transport called expected number of times.
     assertEquals(2, transport.actualCalls);
     // Assert requestInfos is empty after execute.
     assertTrue(batchRequest.requestInfos.isEmpty());
+  }
+
+  public void testRedirectDisabledByDefault() throws Exception {
+    BatchRequest batchRequest =
+        getBatchPopulatedWithRequests(false, false, false, true, false, false);
+    transport.callsBeforeSuccess = 2;
+    try {
+      batchRequest.execute();
+      fail("Expected error parsing empty 301 response body when redirects are disabled");
+    } catch (IllegalArgumentException expected) {
+      // Mock 301 part has an empty JSON body and is no longer automatically followed.
+    }
+    assertEquals(1, transport.actualCalls);
   }
 
   public void testExecute_checkWriteTo() throws Exception {

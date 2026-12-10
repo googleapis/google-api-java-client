@@ -362,6 +362,7 @@ class DefaultCredentialProvider extends SystemEnvironmentProvider {
     protected TokenResponse executeRefreshToken() throws IOException {
       GenericUrl tokenUrl = new GenericUrl(getTokenServerEncodedUrl());
       HttpRequest request = getTransport().createRequestFactory().buildGetRequest(tokenUrl);
+      request.setFollowRedirects(false);
       JsonObjectParser parser = new JsonObjectParser(getJsonFactory());
       request.setParser(parser);
       request.getHeaders().set("Metadata-Flavor", "Google");

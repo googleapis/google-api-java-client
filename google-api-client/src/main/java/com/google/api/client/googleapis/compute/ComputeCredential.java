@@ -78,6 +78,7 @@ public class ComputeCredential extends Credential {
   protected TokenResponse executeRefreshToken() throws IOException {
     GenericUrl tokenUrl = new GenericUrl(getTokenServerEncodedUrl());
     HttpRequest request = getTransport().createRequestFactory().buildGetRequest(tokenUrl);
+    request.setFollowRedirects(false);
     request.setParser(new JsonObjectParser(getJsonFactory()));
     request.getHeaders().set("Metadata-Flavor", "Google");
     return request.execute().parseAs(TokenResponse.class);

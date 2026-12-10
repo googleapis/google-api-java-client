@@ -257,13 +257,20 @@ public final class MediaHttpUploader {
   public MediaHttpUploader(
       AbstractInputStreamContent mediaContent,
       HttpTransport transport,
-      HttpRequestInitializer httpRequestInitializer) {
+      final HttpRequestInitializer httpRequestInitializer) {
     this.mediaContent = Preconditions.checkNotNull(mediaContent);
     this.transport = Preconditions.checkNotNull(transport);
     this.requestFactory =
-        httpRequestInitializer == null
-            ? transport.createRequestFactory()
-            : transport.createRequestFactory(httpRequestInitializer);
+        transport.createRequestFactory(
+            new HttpRequestInitializer() {
+              @Override
+              public void initialize(HttpRequest request) throws IOException {
+                request.setFollowRedirects(false);
+                if (httpRequestInitializer != null) {
+                  httpRequestInitializer.initialize(request);
+                }
+              }
+            });
   }
 
   /**
@@ -360,7 +367,8 @@ public final class MediaHttpUploader {
     }
     GenericUrl uploadUrl;
     try {
-      uploadUrl = new GenericUrl(initialResponse.getHeaders().getLocation());
+      uploadUrl =
+          parseValidatedUploadUrl(initialResponse.getHeaders().getLocation(), initiationRequestUrl);
     } finally {
       initialResponse.disconnect();
     }
@@ -416,7 +424,19 @@ public final class MediaHttpUploader {
         // Check to see if the upload URL has changed on the server.
         String updatedUploadUrl = response.getHeaders().getLocation();
         if (updatedUploadUrl != null) {
-          uploadUrl = new GenericUrl(updatedUploadUrl);
+          try {
+            GenericUrl candidate = parseValidatedUploadUrl(updatedUploadUrl, uploadUrl);
+            if (!isSameOrigin(uploadUrl, candidate)) {
+              throw new IOException(
+                  "Upload response Location URI must match the established upload origin.");
+            }
+            uploadUrl = candidate;
+          } catch (IOException e) {
+            if (mediaContent.getCloseInputStream()) {
+              contentInputStream.close();
+            }
+            throw e;
+          }
         }
 
         // we check the amount of bytes the server received so far, because the server may process
@@ -453,6 +473,62 @@ public final class MediaHttpUploader {
         }
       }
     }
+  }
+
+  private static GenericUrl parseValidatedUploadUrl(String location, GenericUrl referenceUrl)
+      throws IOException {
+    if (location == null || location.isEmpty()) {
+      throw new IOException("Upload response Location header is missing.");
+    }
+    GenericUrl candidate;
+    try {
+      candidate = new GenericUrl(location);
+    } catch (IllegalArgumentException e) {
+      // Omit the cause because MalformedURLException embeds the raw Location URI.
+      throw new IOException("Upload response Location URI is malformed.");
+    }
+    if (!isValidUploadUrl(candidate, referenceUrl)) {
+      throw new IOException("Upload response Location URI is invalid.");
+    }
+    return candidate;
+  }
+
+  private static boolean isValidUploadUrl(GenericUrl candidate, GenericUrl referenceUrl) {
+    String scheme = candidate.getScheme();
+    boolean isHttps = "https".equalsIgnoreCase(scheme);
+    if (!isHttps && !"http".equalsIgnoreCase(scheme)) {
+      return false;
+    }
+    if ("https".equalsIgnoreCase(referenceUrl.getScheme()) && !isHttps) {
+      return false;
+    }
+    String host = candidate.getHost();
+    int port = candidate.getPort();
+    return host != null
+        && !host.isEmpty()
+        && host.indexOf('\\') < 0
+        && (port == -1 || (port > 0 && port <= 65535))
+        && candidate.getUserInfo() == null;
+  }
+
+  private static boolean isSameOrigin(GenericUrl first, GenericUrl second) {
+    String scheme = first.getScheme();
+    String host = first.getHost();
+    return scheme != null
+        && scheme.equalsIgnoreCase(second.getScheme())
+        && host != null
+        && host.equalsIgnoreCase(second.getHost())
+        && effectivePort(first) == effectivePort(second);
+  }
+
+  private static int effectivePort(GenericUrl url) {
+    if (url.getPort() != -1) {
+      return url.getPort();
+    }
+    if ("https".equalsIgnoreCase(url.getScheme())) {
+      return 443;
+    }
+    return 80;
   }
 
   /** @return {@code true} if the media length is known, otherwise {@code false} */

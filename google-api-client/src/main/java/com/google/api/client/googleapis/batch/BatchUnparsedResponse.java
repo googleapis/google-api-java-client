@@ -235,6 +235,7 @@ final class BatchUnparsedResponse {
             .createRequestFactory()
             .buildPostRequest(new GenericUrl("http://google.com/"), null);
     request.setLoggingEnabled(false);
+    request.setFollowRedirects(false);
     request.setThrowExceptionOnExecuteError(false);
     return request.execute();
   }

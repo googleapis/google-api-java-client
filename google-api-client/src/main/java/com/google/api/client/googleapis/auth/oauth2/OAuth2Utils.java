@@ -18,6 +18,8 @@ import com.google.api.client.http.GenericUrl;
 import com.google.api.client.http.HttpHeaders;
 import com.google.api.client.http.HttpRequest;
 import com.google.api.client.http.HttpResponse;
+import com.google.api.client.http.HttpResponseException;
+import com.google.api.client.http.HttpStatusCodes;
 import com.google.api.client.http.HttpTransport;
 import com.google.api.client.util.Beta;
 import java.io.IOException;
@@ -79,6 +81,7 @@ public class OAuth2Utils {
     for (int i = 1; i <= MAX_COMPUTE_PING_TRIES; ++i) {
       try {
         HttpRequest request = transport.createRequestFactory().buildGetRequest(tokenUrl);
+        request.setFollowRedirects(false);
         request.setConnectTimeout(COMPUTE_PING_CONNECTION_TIMEOUT_MS);
         request.getHeaders().set("Metadata-Flavor", "Google");
         HttpResponse response = request.execute();
@@ -91,6 +94,10 @@ public class OAuth2Utils {
       } catch (SocketTimeoutException expected) {
         // Ignore logging timeouts which is the expected failure mode in non GCE environments.
       } catch (IOException e) {
+        if (e instanceof HttpResponseException
+            && HttpStatusCodes.isRedirect(((HttpResponseException) e).getStatusCode())) {
+          return false;
+        }
         LOGGER.log(
             Level.WARNING, "Failed to detect whether we are running on Google Compute Engine.", e);
       }
