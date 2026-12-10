@@ -1,5 +1,13 @@
 # Changelog
 
+## [2.9.4](https://github.com/googleapis/google-api-java-client/compare/v2.9.3...v2.9.4) (2026-12-10)
+
+
+### Bug Fixes
+
+* **deps:** Update google-http-client to 2.2.1 and google-oauth-client to 1.40.0 ([#2647](https://github.com/googleapis/google-api-java-client/issues/2647)) ([a1ab470](https://github.com/googleapis/google-api-java-client/commit/a1ab47059231ba06b2799f216a3fb7e064964a28))
+* **google-api-client:** Disallow automatic HTTP 3xx redirects by default ([#2646](https://github.com/googleapis/google-api-java-client/issues/2646)) ([1671dca](https://github.com/googleapis/google-api-java-client/commit/1671dcaa4d29083ae9d5ef3ecd5fe59f2624d492))
+
 ## [2.9.3](https://github.com/googleapis/google-api-java-client/compare/v2.9.2...v2.9.3) (2026-12-03)
 
 
