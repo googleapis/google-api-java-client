@@ -76,6 +76,12 @@ import java.util.logging.Logger;
  *
  * <p>Redirects are currently not followed in {@link BatchRequest}.
  *
+ * <p>The top-level batch HTTP request is initialized only by the {@link HttpRequestInitializer}
+ * passed when constructing the {@link BatchRequest} (for example, via {@link
+ * com.google.api.client.googleapis.services.AbstractGoogleClient#batch(HttpRequestInitializer)});
+ * it does not inherit the client's {@link HttpRequestInitializer} (such as custom connect or read
+ * timeouts).
+ *
  * <p>Implementation is not thread-safe.
  *
  * <p>Note: When setting an {@link HttpUnsuccessfulResponseHandler} by calling to {@link

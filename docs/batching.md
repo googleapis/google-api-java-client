@@ -39,5 +39,27 @@ client.calendars().insert(entry2).queue(batch, callback);
 batch.execute();
 ```
 
+## Configuring the top-level batch HTTP request
+
+`client.batch()` does not inherit the `HttpRequestInitializer` configured on the
+client (for example, custom connect or read timeouts), although each individual
+queued request still uses the client's `HttpRequestInitializer`. As a result,
+the top-level batch HTTP request uses default timeouts, which may cause
+`java.net.SocketTimeoutException: Read timed out` on large or slow batches.
+
+To configure settings such as connect and read timeouts on the top-level batch
+HTTP request, pass an `HttpRequestInitializer` to
+`client.batch(HttpRequestInitializer)`:
+
+```java
+BatchRequest batch = client.batch(new HttpRequestInitializer() {
+  @Override
+  public void initialize(HttpRequest httpRequest) throws IOException {
+    httpRequest.setConnectTimeout(3 * 60000);  // 3 minutes connect timeout
+    httpRequest.setReadTimeout(3 * 60000);  // 3 minutes read timeout
+  }
+});
+```
+
 [batch-request]: https://googleapis.dev/java/google-api-client/latest/com/google/api/client/googleapis/batch/BatchRequest.html
 [json-batch-callback]: https://googleapis.dev/java/google-api-client/latest/com/google/api/client/googleapis/batch/json/JsonBatchCallback.html

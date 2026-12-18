@@ -290,7 +290,16 @@ public abstract class AbstractGoogleClient {
   }
 
   /**
-   * Create an {@link BatchRequest} object from this Google API client instance.
+   * Create a {@link BatchRequest} object from this Google API client instance.
+   *
+   * <p>This is equivalent to calling {@link #batch(HttpRequestInitializer) batch(null)}. The
+   * top-level batch HTTP request does not inherit the {@link HttpRequestInitializer} configured on
+   * this client (such as custom connect or read timeouts), so it uses the default {@link
+   * HttpRequest} settings. Individual requests queued into the batch via {@link
+   * AbstractGoogleClientRequest#queue} still use this client's {@link HttpRequestFactory}.
+   *
+   * <p>To configure settings such as connect and read timeouts for the top-level batch HTTP
+   * request, use {@link #batch(HttpRequestInitializer)}.
    *
    * <p>Sample usage:
    *
@@ -308,7 +317,14 @@ public abstract class AbstractGoogleClient {
   }
 
   /**
-   * Create an {@link BatchRequest} object from this Google API client instance.
+   * Create a {@link BatchRequest} object from this Google API client instance.
+   *
+   * <p>The provided {@code httpRequestInitializer} is used to initialize the top-level batch HTTP
+   * request and does not inherit or derive from the {@link HttpRequestInitializer} configured on
+   * this client. Any settings required on the top-level batch HTTP request (such as custom connect
+   * or read timeouts) must be configured in {@code httpRequestInitializer}. Individual requests
+   * queued into the batch via {@link AbstractGoogleClientRequest#queue} still use this client's
+   * {@link HttpRequestFactory}.
    *
    * <p>Sample usage:
    *
@@ -320,7 +336,8 @@ public abstract class AbstractGoogleClient {
    * }</pre>
    *
    * @param httpRequestInitializer The initializer to use when creating the top-level batch HTTP
-   *     request or {@code null} for none
+   *     request or {@code null} for none (does not inherit this client's {@link
+   *     HttpRequestInitializer})
    * @return newly created Batch request
    */
   public final BatchRequest batch(HttpRequestInitializer httpRequestInitializer) {
